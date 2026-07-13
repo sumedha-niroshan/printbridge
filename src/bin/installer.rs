@@ -6,36 +6,37 @@ use std::process::Command;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    let mode = args.get(1).map(|s| s.as_str()).unwrap_or("install");
+    let is_silent = args.iter().any(|a| a.to_lowercase() == "--silent" || a.to_lowercase() == "/s");
+    let mode = args.iter().find(|a| a.as_str() == "--uninstall" || a.as_str() == "-u").map(|s| s.as_str()).unwrap_or("install");
 
     match mode {
         "--uninstall" | "-u" => {
             if !check_admin() {
-                if !try_self_elevate(&["--uninstall"]) {
+                if !try_self_elevate(&if is_silent { vec!["--uninstall", "--silent"] } else { vec!["--uninstall"] }) {
                     eprintln!("❌ Error: This uninstaller must run as Administrator.");
                     eprintln!("   Right-click > Run as administrator");
-                    pause();
+                    if !is_silent { pause(); }
                 }
                 return;
             }
-            uninstall();
+            uninstall(is_silent);
         }
         "--help" | "-h" => show_help(),
         _ => {
             if !check_admin() {
                 // Try to self-elevate with UAC prompt
-                if !try_self_elevate(&[]) {
+                if !try_self_elevate(&if is_silent { vec!["--silent"] } else { vec![] }) {
                     eprintln!("❌ Error: This installer must run as Administrator.");
                     eprintln!();
                     eprintln!("Please:");
                     eprintln!("  1. Right-click this file (installer.exe)");
                     eprintln!("  2. Select 'Run as administrator'");
                     eprintln!();
-                    pause();
+                    if !is_silent { pause(); }
                 }
                 return;
             }
-            install();
+            install(is_silent);
         }
     }
 }
@@ -163,7 +164,7 @@ fn get_pxl_data_dir() -> PathBuf {
     get_appdata_dir()
 }
 
-fn install() {
+fn install(is_silent: bool) {
     println!();
     println!("╔════════════════════════════════════════╗");
     println!("║  PXL Print Client - Installing...     ║");
@@ -448,7 +449,7 @@ $store.Close()
     }
 }
 
-fn uninstall() {
+fn uninstall(is_silent: bool) {
     println!();
     println!("╔════════════════════════════════════════╗");
     println!("║  PXL Print Client - Uninstalling...   ║");
@@ -708,6 +709,10 @@ $Shortcut.Save()
 }
 
 fn pause() {
+    let args: Vec<String> = env::args().collect();
+    let is_silent = args.iter().any(|a| a.to_lowercase() == "--silent" || a.to_lowercase() == "/s");
+    if is_silent { return; }
+    
     print!("Press Enter to close...");
     io::stdout().flush().ok();
     let _ = io::stdin().read_line(&mut String::new());
