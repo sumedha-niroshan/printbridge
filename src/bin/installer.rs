@@ -172,28 +172,11 @@ fn install(is_silent: bool) {
     println!();
 
     let installer_path = env::current_exe().expect("Failed to get installer path");
-    let installer_dir = installer_path
-        .parent()
-        .expect("Failed to get exe directory");
     let program_files = get_program_files();
     let appdata_dir = get_appdata_dir();
     let pxl_data_dir = get_pxl_data_dir();
 
-    // Look for pxl.exe in the same directory as installer
-    let pxl_src = installer_dir.join("pxl.exe");
-
-    if !pxl_src.exists() {
-        eprintln!("❌ Error: pxl.exe not found in the same directory as installer.exe");
-        eprintln!();
-        eprintln!("Please ensure both files are in the same folder:");
-        eprintln!("  - installer.exe");
-        eprintln!("  - pxl.exe");
-        eprintln!();
-        eprintln!("Current location: {}", installer_dir.display());
-        eprintln!();
-        pause();
-        return;
-    }
+    // Skip checking for pxl.exe on disk, it's bundled now
 
     // Step 1: Stop any running PXL instance
     print!("[1/7] Stopping existing PXL instances... ");
@@ -224,23 +207,22 @@ fn install(is_silent: bool) {
     let app_exe = program_files.join("pxl.exe");
     let config_file = program_files.join("config.toml");
 
-    // Copy pxl.exe from source
-    if let Err(e) = fs::copy(&pxl_src, &app_exe) {
-        println!("❌ Failed to copy exe: {}", e);
+    // Write bundled pxl.exe
+    let pxl_bytes = include_bytes!("../../target/release/pxl.exe");
+    if let Err(e) = fs::write(&app_exe, pxl_bytes) {
+        println!("❌ Failed to write exe: {}", e);
         eprintln!();
         eprintln!("Troubleshooting:");
         eprintln!("  • Ensure pxl.exe is not running (check Task Manager)");
         eprintln!("  • Disable antivirus temporarily");
         eprintln!();
-        pause();
+        if !is_silent { pause(); }
         return;
     }
 
-    // Try to copy config from current directory
-    let config_src = installer_dir.join("config.toml");
-    if config_src.exists() {
-        let _ = fs::copy(&config_src, &config_file);
-    }
+    // Write bundled config.toml
+    let config_bytes = include_bytes!("../../config.toml");
+    let _ = fs::write(&config_file, config_bytes);
 
     println!("✓");
 
